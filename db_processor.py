@@ -56,10 +56,7 @@ def find_ips_in_text(text):
 
 
 def discover_ips(conn):
-    """
-    Сканирует БД и возвращает словарь:
-        { 'ip_address': ['описание, где найден 1', 'описание 2', ...] }
-    """
+    """Возвращает {ip: [описания, где найден]}"""
     cursor = conn.cursor()
     found_ips = defaultdict(list)
 
@@ -138,10 +135,7 @@ def replace_ips_in_str(text, replacement_map):
 
 
 def apply_replacements(conn, replacement_map):
-    """
-    Применяет замены IP ко всем полям inbounds и settings.
-    Возвращает список пар (старый, новый) в порядке применения.
-    """
+    """Применяет замены IP ко всем полям inbounds и settings"""
     if not replacement_map:
         return []
 
@@ -177,7 +171,7 @@ def apply_replacements(conn, replacement_map):
     return list(replacement_map.items())
 
 
-def main(db_path, old_ipv4_list, old_ipv6_list, new_ipv4_list, new_ipv6_list):
+def migrate(db_path, old_ipv4_list, old_ipv6_list, new_ipv4_list, new_ipv6_list):
     conn = sqlite3.connect(db_path)
     try:
         found_ips = search_for_ips(conn, set(old_ipv4_list) | set(old_ipv6_list))
@@ -226,4 +220,4 @@ if __name__ == "__main__":
     old_v6 = sys.argv[3].split(',') if sys.argv[3] else []
     new_v4 = sys.argv[4].split(',') if sys.argv[4] else []
     new_v6 = sys.argv[5].split(',') if sys.argv[5] else []
-    main(db_file, old_v4, old_v6, new_v4, new_v6)
+    migrate(db_file, old_v4, old_v6, new_v4, new_v6)
