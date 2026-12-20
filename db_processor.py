@@ -6,7 +6,6 @@ import sys
 import ipaddress
 from collections import defaultdict
 
-# Регулярки для поиска IP в сыром тексте/JSON
 IPV4_REGEX = r'\b(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\b'
 
 IPV6_REGEX = (
