@@ -4,6 +4,7 @@ import json
 import re
 import sys
 import ipaddress
+import subprocess
 from collections import defaultdict
 
 # Регулярки для поиска IP в сыром тексте/JSON
@@ -210,7 +211,76 @@ def migrate(db_path, old_ipv4_list, old_ipv6_list, new_ipv4_list, new_ipv6_list)
         conn.close()
 
 
+def validate_host(host):
+    try:
+        ipaddress.ip_address(host.strip())
+        return True
+    except ValueError:
+        pass
+    if not host.strip() or len(host.strip()) > 253:
+        return False
+    return bool(re.fullmatch(
+        r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*',
+        host.strip(),
+    ))
+
+
+def validate_port(port):
+    try:
+        return 1 <= int(port) <= 65535
+    except (ValueError, TypeError):
+        return False
+
+
+def classify_ssh_error(stderr):
+    if "Permission denied" in stderr:
+        return "Неверное имя пользователя или ключ."
+    if "Connection refused" in stderr:
+        return "SSH-порт закрыт или sshd не запущен."
+    if "timed out" in stderr or "Operation timed out" in stderr:
+        return "Таймаут подключения."
+    if "No route to host" in stderr:
+        return "Хост недоступен."
+    if "Name or service not known" in stderr or "Could not resolve hostname" in stderr:
+        return "Не удалось разрешить хост."
+    return "Не удалось подключиться по SSH."
+
+
+def ssh_check(host, port, user):
+    """Возвращает (ok, сообщение об ошибке или None)"""
+    if not validate_host(host):
+        return False, "Неверный IP или домен."
+    if not validate_port(port):
+        return False, "Неверный порт (нужно 1-65535)."
+    if not user:
+        return False, "Неверное имя пользователя."
+    try:
+        proc = subprocess.run(
+            ["ssh", "-p", str(port), "-o", "ConnectTimeout=30",
+             "-o", "ConnectionAttempts=1", f"{user}@{host}", "exit 0"],
+            capture_output=True, text=True, timeout=40,
+        )
+    except subprocess.TimeoutExpired:
+        return False, "Таймаут подключения."
+    except FileNotFoundError:
+        return False, "Не найден ssh."
+    if proc.returncode == 0:
+        return True, None
+    return False, classify_ssh_error(proc.stderr)
+
+
 if __name__ == "__main__":
+    if len(sys.argv) >= 2 and sys.argv[1] == "check":
+        if len(sys.argv) < 5:
+            print("Использование: db_processor.py check <host> <port> <user>")
+            sys.exit(2)
+        ok, msg = ssh_check(sys.argv[2], sys.argv[3], sys.argv[4])
+        if ok:
+            print("Подключение OK.")
+            sys.exit(0)
+        print(msg)
+        sys.exit(1)
+
     if len(sys.argv) < 6:
         print("Использование: db_processor.py <db> <старые_v4> <старые_v6> <новые_v4> <новые_v6>")
         print("  (адреса через запятую; пустая строка — нет адресов этого семейства)")

@@ -68,6 +68,8 @@ do_migrate() {
     read -p "SSH порт нового сервера [22]: " NEW_PORT;  NEW_PORT=${NEW_PORT:-22}
     read -p "SSH пользователь [root]: " NEW_USER;        NEW_USER=${NEW_USER:-root}
 
+    python3 "$SCRIPT_DIR/db_processor.py" check "$NEW_HOST" "$NEW_PORT" "$NEW_USER" || return 1
+
     if [ "$DRY_RUN" -eq 1 ]; then
         echo -e "${YELLOW}=== Миграция — РЕЖИМ DRY-RUN ===${NC}"
     fi
