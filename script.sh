@@ -56,8 +56,8 @@ install_if_missing scp    openssh-client
 install_if_missing ip     iproute2
 install_if_missing ping   iputils-ping
 
-if [ ! -f "$SCRIPT_DIR/db_processor.py" ] || [ ! -f "$SCRIPT_DIR/clients_info.py" ] || [ ! -f "$SCRIPT_DIR/audit.py" ]; then
-    echo -e "${RED}Не найдены db_processor.py / clients_info.py / audit.py рядом со скриптом (в $SCRIPT_DIR).${NC}"
+if [ ! -f "$SCRIPT_DIR/db_processor.py" ] || [ ! -f "$SCRIPT_DIR/clients_info.py" ] || [ ! -f "$SCRIPT_DIR/audit.py" ] || [ ! -f "$SCRIPT_DIR/db_diff.py" ]; then
+    echo -e "${RED}Не найдены db_processor.py / clients_info.py / audit.py / db_diff.py рядом со скриптом (в $SCRIPT_DIR).${NC}"
     exit 1
 fi
 
@@ -195,6 +195,13 @@ do_audit() {
 }
 
 
+# Сравнение двух БД
+do_diff() {
+    read -p "Путь ко второй БД: " OTHER_DB
+    python3 "$SCRIPT_DIR/db_diff.py" "$DB_PATH" "$OTHER_DB"
+}
+
+
 # Меню
 while true; do
     echo
@@ -205,12 +212,14 @@ while true; do
     echo "  1) Миграция на другой сервер"
     echo "  2) Клиенты (подробно)"
     echo "  3) Аудит целостности"
+    echo "  4) Сравнить две БД"
     echo "  0) Выход"
     read -p "Выберите действие: " CHOICE
     case "$CHOICE" in
         1) do_migrate ;;
         2) do_clients ;;
         3) do_audit ;;
+        4) do_diff ;;
         0) echo "Выход."; exit 0 ;;
         *) echo -e "${RED}Неверный выбор.${NC}" ;;
     esac
