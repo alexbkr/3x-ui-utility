@@ -11,7 +11,7 @@ DB_PATH="/etc/x-ui/x-ui.db"
 MIGRATE_DB="/tmp/x-ui-migrate-$$.db"
 trap 'rm -f "$MIGRATE_DB" "$MIGRATE_DB-wal" "$MIGRATE_DB-shm"' EXIT
 
-# Флаг --dry-run: пройти весь путь, но НИЧЕГО не записывать на новый сервер.
+# dry-run не меняет бд на новом сервере
 DRY_RUN=0
 case "${1:-}" in
     --dry-run|-n|--noop)
@@ -69,11 +69,11 @@ do_migrate() {
     read -p "SSH пользователь [root]: " NEW_USER;        NEW_USER=${NEW_USER:-root}
 
     if [ "$DRY_RUN" -eq 1 ]; then
-        echo -e "${YELLOW}=== Миграция — РЕЖИМ DRY-RUN (на новый сервер ничего не пишется) ===${NC}"
+        echo -e "${YELLOW}=== Миграция — РЕЖИМ DRY-RUN ===${NC}"
     fi
 
     # [1/6] Адреса старого сервера (локально)
-    echo -e "\n${YELLOW}[1/6] Читаю адреса старого сервера (локальные интерфейсы)...${NC}"
+    echo -e "\n${YELLOW}[1/6] Читаю адреса текущего сервера...${NC}"
     OLD_IPV4_CSV=$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | sort -u | paste -sd, -)
     OLD_IPV6_CSV=$(ip -6 -o addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | grep -v '^fe80:' | sort -u | paste -sd, -)
     echo "  IPv4: ${OLD_IPV4_CSV:-—}"
@@ -99,7 +99,7 @@ REMOTE
     echo "  рабочие IPv6: ${NEW_IPV6_CSV:-—}"
 
     # [3/6] Снимок локальной БД + замена адресов
-    echo -e "\n${YELLOW}[3/6] Снимок БД и замена адресов (db_processor.py)...${NC}"
+    echo -e "\n${YELLOW}[3/6] Снимок БД и замена адресов...${NC}"
     sqlite3 "$DB_PATH" ".backup '$MIGRATE_DB'"
     echo "  Снимок БД: $MIGRATE_DB"
 
@@ -109,8 +109,8 @@ REMOTE
     # [4/6] Подготовка нового сервера и перенос БД
     echo -e "\n${YELLOW}[4/6] Останавливаю x-ui на новом сервере и заливаю БД...${NC}"
     if [ "$DRY_RUN" -eq 1 ]; then
-        echo -e "  ${YELLOW}[DRY-RUN] было бы: systemctl stop x-ui + бэкап БД на ${NEW_HOST}${NC}"
-        echo -e "  ${YELLOW}[DRY-RUN] было бы: scp $MIGRATE_DB -> ${NEW_USER}@${NEW_HOST}:/etc/x-ui/x-ui.db${NC}"
+        echo -e "  ${YELLOW}[DRY-RUN] остановка 3x-ui на ${NEW_HOST}${NC}"
+        echo -e "  ${YELLOW}[DRY-RUN] перенос базы данных $MIGRATE_DB -> ${NEW_USER}@${NEW_HOST}:/etc/x-ui/x-ui.db${NC}"
     else
         ssh -p "$NEW_PORT" "${NEW_USER}@${NEW_HOST}" '
             systemctl stop x-ui || true
@@ -141,12 +141,12 @@ REMOTE
                 if scp -P "$NEW_PORT" "$cert" "${NEW_USER}@${NEW_HOST}:$cert"; then
                     echo "    ${GREEN}скопирован${NC}"
                 else
-                    echo "    ${RED}НЕ удалось скопировать${NC}"
+                    echo "    ${RED}Не удалось скопировать${NC}"
                 fi
             done <<< "$CERT_FILES"
         fi
     else
-        echo "  В БД не найдены пути сертификатов — пропускаем."
+        echo "  ${RED}В БД не найдены пути сертификатов. Получите их на ip или домен позднее.${NC}"
     fi
 
     # [6/6] Запуск на новом сервере и отчёт
@@ -160,9 +160,9 @@ REMOTE
     fi
 
     if [ "$DRY_RUN" -eq 1 ]; then
-        echo -e "\n${YELLOW}=== ОТЧЁТ (симуляция — что было бы в перенесённой БД) ===${NC}"
+        echo -e "\n${YELLOW}--- ОТЧЁТ (без изменений) ---${NC}"
     else
-        echo -e "\n${GREEN}=== ОТЧЁТ (по перенесённой БД) ===${NC}"
+        echo -e "\n${GREEN}--- ОТЧЁТ (по перенесённой БД) ---${NC}"
     fi
     echo "Инбаунды (порт / listen / share_addr):"
     sqlite3 "$MIGRATE_DB" \
@@ -175,15 +175,15 @@ REMOTE
          FROM settings WHERE key IN ('webPort','subPort','webCertFile','webKeyFile') ORDER BY key;" 2>/dev/null || true
 
     if [ "$DRY_RUN" -eq 1 ]; then
-        echo -e "\n${YELLOW}[DRY-RUN] Завершено: на новый сервер НИЧЕГО не записано.${NC}"
+        echo -e "\n${YELLOW}[DRY-RUN] Завершено.${NC}"
     else
         echo -e "\n${GREEN}Миграция завершена. Проверьте фаервол (ufw/iptables) на новом сервере.${NC}"
-        echo -e "${YELLOW}Не забудьте обновить A-записи доменов на новые IPv4 вручную.${NC}"
+        echo -e "${YELLOW}Не забудьте обновить A-записи доменов на новые IPv4.${NC}"
     fi
 }
 
 
-# Клиенты (подробно)
+# Клиенты
 do_clients() {
     python3 "$SCRIPT_DIR/clients_info.py" "$DB_PATH"
 }

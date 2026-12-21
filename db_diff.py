@@ -4,8 +4,16 @@ import sys
 
 
 def _attach(conn, db_a, db_b):
-    conn.execute("ATTACH DATABASE ? AS a", (f"file:{db_a}?mode=ro",))
-    conn.execute("ATTACH DATABASE ? AS b", (f"file:{db_b}?mode=ro",))
+    try:
+        conn.execute("ATTACH DATABASE ? AS a", (f"file:{db_a}?mode=ro",))
+    except Exception as err:
+        print(f"Не удалось открыть базу данных 1 ({type(e).__name__}): {e}")
+        sys.exit(-1)
+    try
+        conn.execute("ATTACH DATABASE ? AS b", (f"file:{db_b}?mode=ro",))
+    except:
+        print(f"Не удалось открыть базу данных 2 ({type(e).__name__}): {e}")
+        sys.exit(-2)
 
 
 def diff_clients(conn):
