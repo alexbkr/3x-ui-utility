@@ -9,7 +9,7 @@ def _attach(conn, db_a, db_b):
     except Exception as err:
         print(f"Не удалось открыть базу данных 1 ({type(e).__name__}): {e}")
         sys.exit(-1)
-    try
+    try:
         conn.execute("ATTACH DATABASE ? AS b", (f"file:{db_b}?mode=ro",))
     except:
         print(f"Не удалось открыть базу данных 2 ({type(e).__name__}): {e}")
