@@ -11,7 +11,7 @@ def _attach(conn, db_a, db_b):
         sys.exit(-1)
     try:
         conn.execute("ATTACH DATABASE ? AS b", (f"file:{db_b}?mode=ro",))
-    except:
+    except Exception as err:
         print(f"Не удалось открыть базу данных 2 ({type(err).__name__}): {err}")
         sys.exit(-2)
 
